@@ -312,6 +312,36 @@ class BaseClient(object):
             c.check_okay()
             return c.read_string_block()
 
+    def pair(self, addr: str, code: str, timeout: float=None) -> str:
+        """ adb pair $addr $code
+        Args:
+            addr (str): adb remote address [eg: 191.168.0.1:4444]
+            code (str): pairing code
+            timeout (float): connect timeout
+
+        Returns:
+            content adb server returns
+
+        Raises:
+            AdbTimeout, AdbError
+        """
+        with self.make_connection(timeout=timeout) as c:
+            c.send_command(f"host:pair:{addr}:{code}")
+            response = c.read(4)
+            if response == _FAIL:
+                raise AdbError(c.read_string_block())
+            elif response == _OKAY:
+                try:
+                    # Try to read response, but handle case where connection closes
+                    return c.read_string_block()
+                except (EOFError, ValueError):
+                    # Pairing success but no response data, return empty string or success message
+                    return "Successfully paired"
+            else:
+                raise AdbError("Unknown data: %r" % response)
+
+    
+
     def disconnect(self, addr: str, raise_error: bool=False) -> str:
         """ adb disconnect $addr
         Returns:
